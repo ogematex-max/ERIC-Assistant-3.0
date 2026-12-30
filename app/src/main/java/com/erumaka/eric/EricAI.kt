@@ -6,46 +6,53 @@ import com.google.ai.edge.litertlm.EngineConfig
 
 class EricAI {
 
-private var engine: Engine? = null
-private var conversation: com.google.ai.edge.litertlm.Conversation? = null
+    private var engine: Engine? = null
+    private var conversation:
+        com.google.ai.edge.litertlm.Conversation? = null
 
-fun initialize(modelPath: String): String {
-    return try {
-        val config = EngineConfig(
-            modelPath = modelPath,
-            backend = Backend.GPU()
-        )
+    @Synchronized
+    fun initialize(modelPath: String): String {
+        return try {
+            close()
 
-        val newEngine = Engine(config)
-        newEngine.initialize()
+            val config = EngineConfig(
+                modelPath = modelPath,
+                backend = Backend.GPU()
+            )
 
-        engine = newEngine
-        conversation = newEngine.createConversation()
+            val newEngine = Engine(config)
+            newEngine.initialize()
 
-        "E.R.I.C. AI is ready."
-    } catch (error: Exception) {
-        "AI initialization failed: ${error.message}"
+            engine = newEngine
+            conversation = newEngine.createConversation()
+
+            "E.R.I.C. AI is ready."
+
+        } catch (error: Exception) {
+            close()
+            "AI loading failed: ${error.message}"
+        }
     }
-}
 
-fun ask(question: String): String {
-    return try {
-        val activeConversation = conversation
-            ?: return "Please load the AI model first."
+    @Synchronized
+    fun ask(question: String): String {
+        return try {
+            val activeConversation = conversation
+                ?: return "Please load the AI model first."
 
-        activeConversation.sendMessage(question).toString()
+            activeConversation.sendMessage(question).text
 
-    } catch (error: Exception) {
-        "I couldn't process that request: ${error.message}"
+        } catch (error: Exception) {
+            "I couldn't process that request: ${error.message}"
+        }
     }
-}
 
-fun close() {
-    conversation?.close()
-    conversation = null
+    @Synchronized
+    fun close() {
+        conversation?.close()
+        conversation = null
 
-    engine?.close()
-    engine = null
-}
-
+        engine?.close()
+        engine = null
+    }
 }

@@ -32,8 +32,12 @@ class EricAI(private val context: Context) {
                 conversation = newConversation
 
                 onReady(true, "E.R.I.C. AI is ready.")
+
             } catch (error: Exception) {
-                onReady(false, error.message ?: "AI initialization failed.")
+                onReady(
+                    false,
+                    error.message ?: "AI initialization failed."
+                )
             }
         }.start()
     }
@@ -50,6 +54,7 @@ class EricAI(private val context: Context) {
                 val response = activeConversation.sendMessage(question)
 
                 onResponse(response.toString())
+
             } catch (error: Exception) {
                 onResponse(
                     "I couldn't process that request: ${error.message}"

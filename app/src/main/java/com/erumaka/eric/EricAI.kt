@@ -1,73 +1,51 @@
 package com.erumaka.eric
 
-import android.content.Context
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
-import com.google.ai.edge.litertlm.Conversation
 
-class EricAI(private val context: Context) {
+class EricAI {
 
-    private var engine: Engine? = null
-    private var conversation: Conversation? = null
+private var engine: Engine? = null
+private var conversation: com.google.ai.edge.litertlm.Conversation? = null
 
-    fun initialize(
-        modelPath: String,
-        onReady: (Boolean, String) -> Unit
-    ) {
-        Thread {
-            try {
-                val config = EngineConfig(
-                    modelPath = modelPath,
-                    backend = Backend.GPU(),
-                    cacheDir = context.cacheDir.absolutePath
-                )
+fun initialize(modelPath: String): String {
+    return try {
+        val config = EngineConfig(
+            modelPath = modelPath,
+            backend = Backend.GPU()
+        )
 
-                val newEngine = Engine(config)
-                newEngine.initialize()
+        val newEngine = Engine(config)
+        newEngine.initialize()
 
-                val newConversation = newEngine.createConversation()
+        engine = newEngine
+        conversation = newEngine.createConversation()
 
-                engine = newEngine
-                conversation = newConversation
-
-                onReady(true, "E.R.I.C. AI is ready.")
-
-            } catch (error: Exception) {
-                onReady(
-                    false,
-                    error.message ?: "AI initialization failed."
-                )
-            }
-        }.start()
+        "E.R.I.C. AI is ready."
+    } catch (error: Exception) {
+        "AI initialization failed: ${error.message}"
     }
+}
 
-    fun ask(
-        question: String,
-        onResponse: (String) -> Unit
-    ) {
-        Thread {
-            try {
-                val activeConversation = conversation
-                    ?: throw IllegalStateException("Load the AI model first.")
+fun ask(question: String): String {
+    return try {
+        val activeConversation = conversation
+            ?: return "Please load the AI model first."
 
-                val response = activeConversation.sendMessage(question)
+        activeConversation.sendMessage(question).toString()
 
-                onResponse(response.toString())
-
-            } catch (error: Exception) {
-                onResponse(
-                    "I couldn't process that request: ${error.message}"
-                )
-            }
-        }.start()
+    } catch (error: Exception) {
+        "I couldn't process that request: ${error.message}"
     }
+}
 
-    fun close() {
-        conversation?.close()
-        conversation = null
+fun close() {
+    conversation?.close()
+    conversation = null
 
-        engine?.close()
-        engine = null
-    }
+    engine?.close()
+    engine = null
+}
+
 }

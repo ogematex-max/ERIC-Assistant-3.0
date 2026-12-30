@@ -12,36 +12,10 @@ const face = document.getElementById("face");
 
 let conversationActive = false;
 let isSpeaking = false;
+let aiBusy = false;
 let recognition = null;
 let restartTimer = null;
-let aiBusy = false;
-
-// ===================================
-// MODEL BUTTON
-// ===================================
-
-const modelBtn = document.createElement("button");
-
-modelBtn.textContent = "LOAD AI MODEL";
-modelBtn.style.margin = "12px";
-modelBtn.style.padding = "12px 20px";
-modelBtn.style.borderRadius = "10px";
-modelBtn.style.cursor = "pointer";
-
-startBtn.parentElement.appendChild(modelBtn);
-
-modelBtn.addEventListener("click", function () {
-if (window.Native &&
-typeof Native.chooseModel === "function") {
-
-    updateStatus("SELECT A GEMMA MODEL...");
-    Native.chooseModel();
-
-} else {
-    updateStatus("ANDROID CONNECTION UNAVAILABLE");
-}
-
-});
+let modelLoaded = false;
 
 // ===================================
 // STATUS AND FACE ANIMATIONS
@@ -71,11 +45,43 @@ if (message === "SPEAKING...") {
 }
 
 // ===================================
+// AI MODEL BUTTON
+// ===================================
+
+const modelBtn = document.createElement("button");
+
+modelBtn.id = "modelBtn";
+modelBtn.textContent = "LOAD AI MODEL";
+
+modelBtn.style.margin = "12px";
+modelBtn.style.padding = "12px 20px";
+modelBtn.style.borderRadius = "10px";
+modelBtn.style.cursor = "pointer";
+
+stopBtn.insertAdjacentElement("afterend", modelBtn);
+
+modelBtn.addEventListener("click", function () {
+if (!window.Native ||
+typeof Native.chooseModel !== "function") {
+updateStatus("ANDROID CONNECTION UNAVAILABLE");
+return;
+}
+
+updateStatus("SELECT A MODEL FILE...");
+Native.chooseModel();
+
+});
+
+// ===================================
 // MODEL STATUS FROM ANDROID
 // ===================================
 
 window.ericModelStatus = function (message) {
+modelLoaded =
+message === "E.R.I.C. AI is ready.";
+
 updateStatus(message);
+
 };
 
 // ===================================
@@ -85,11 +91,12 @@ updateStatus(message);
 window.ericAIResponse = function (answer) {
 aiBusy = false;
 
-if (answer && answer.trim()) {
-    speak(answer);
-} else {
+if (!answer || !answer.trim()) {
     speak("I could not generate a response.");
+    return;
 }
+
+speak(answer);
 
 };
 
@@ -109,7 +116,7 @@ recognition.continuous = false;
 recognition.interimResults = false;
 
 recognition.onstart = function () {
-    if (conversationActive && !isSpeaking) {
+    if (conversationActive && !isSpeaking && !aiBusy) {
         updateStatus("LISTENING...");
     }
 };
@@ -134,22 +141,40 @@ recognition.onerror = function (event) {
 };
 
 recognition.onend = function () {
+    clearTimeout(restartTimer);
+
     if (conversationActive &&
         !isSpeaking &&
         !aiBusy) {
 
         restartTimer = setTimeout(function () {
-            try {
-                recognition.start();
-            } catch (error) {
-                updateStatus("READY");
-            }
+            startListening();
         }, 700);
     }
 };
 
 } else {
 updateStatus("VOICE RECOGNITION UNAVAILABLE");
+}
+
+// ===================================
+// START LISTENING
+// ===================================
+
+function startListening() {
+if (!conversationActive ||
+!recognition ||
+isSpeaking ||
+aiBusy) {
+return;
+}
+
+try {
+    recognition.start();
+} catch (error) {
+    updateStatus("READY");
+}
+
 }
 
 // ===================================
@@ -165,13 +190,7 @@ return;
 if (conversationActive) return;
 
 conversationActive = true;
-
-try {
-    recognition.start();
-    updateStatus("LISTENING...");
-} catch (error) {
-    updateStatus("COULD NOT START MICROPHONE");
-}
+startListening();
 
 });
 
@@ -186,7 +205,11 @@ aiBusy = false;
 clearTimeout(restartTimer);
 
 if (recognition) {
-    recognition.stop();
+    try {
+        recognition.stop();
+    } catch (error) {
+        // Recognition may already be stopped.
+    }
 }
 
 if (window.Native &&
@@ -222,12 +245,7 @@ updateStatus("SPEAKING...");
 if (window.Native &&
     typeof Native.speak === "function") {
 
-    try {
-        Native.speak(message);
-    } catch (error) {
-        isSpeaking = false;
-        updateStatus("VOICE ERROR");
-    }
+    Native.speak(message);
 
 } else {
     isSpeaking = false;
@@ -242,14 +260,9 @@ isSpeaking = false;
 
 face.classList.remove("speaking");
 
-if (conversationActive && recognition && !aiBusy) {
+if (conversationActive && !aiBusy) {
     updateStatus("LISTENING...");
-
-    try {
-        recognition.start();
-    } catch (error) {
-        updateStatus("READY");
-    }
+    startListening();
 } else {
     updateStatus("READY");
 }
@@ -310,26 +323,31 @@ else if (question.includes("goodbye")) {
         "Goodbye. E.R.I.C. standing by.";
 }
 
-// Send other questions to Gemma.
 else {
+    if (!modelLoaded) {
+        speak(
+            "My AI model has not been loaded yet. " +
+            "Please load the model first."
+        );
+        return;
+    }
+
     if (window.Native &&
         typeof Native.ask === "function") {
 
         aiBusy = true;
-
         Native.ask(words);
-
         return;
 
     } else {
         answer =
-            "My advanced intelligence system is unavailable.";
+            "The Android AI connection is unavailable.";
     }
 }
 
 setTimeout(function () {
     speak(answer);
-}, 400);
+}, 300);
 
 }
 

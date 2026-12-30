@@ -14,6 +14,34 @@ let conversationActive = false;
 let isSpeaking = false;
 let recognition = null;
 let restartTimer = null;
+let aiBusy = false;
+
+// ===================================
+// MODEL BUTTON
+// ===================================
+
+const modelBtn = document.createElement("button");
+
+modelBtn.textContent = "LOAD AI MODEL";
+modelBtn.style.margin = "12px";
+modelBtn.style.padding = "12px 20px";
+modelBtn.style.borderRadius = "10px";
+modelBtn.style.cursor = "pointer";
+
+startBtn.parentElement.appendChild(modelBtn);
+
+modelBtn.addEventListener("click", function () {
+if (window.Native &&
+typeof Native.chooseModel === "function") {
+
+    updateStatus("SELECT A GEMMA MODEL...");
+    Native.chooseModel();
+
+} else {
+    updateStatus("ANDROID CONNECTION UNAVAILABLE");
+}
+
+});
 
 // ===================================
 // STATUS AND FACE ANIMATIONS
@@ -41,6 +69,29 @@ if (message === "SPEAKING...") {
 }
 
 }
+
+// ===================================
+// MODEL STATUS FROM ANDROID
+// ===================================
+
+window.ericModelStatus = function (message) {
+updateStatus(message);
+};
+
+// ===================================
+// AI RESPONSE FROM ANDROID
+// ===================================
+
+window.ericAIResponse = function (answer) {
+aiBusy = false;
+
+if (answer && answer.trim()) {
+    speak(answer);
+} else {
+    speak("I could not generate a response.");
+}
+
+};
 
 // ===================================
 // SPEECH RECOGNITION
@@ -83,14 +134,17 @@ recognition.onerror = function (event) {
 };
 
 recognition.onend = function () {
-    if (conversationActive && !isSpeaking) {
+    if (conversationActive &&
+        !isSpeaking &&
+        !aiBusy) {
+
         restartTimer = setTimeout(function () {
             try {
                 recognition.start();
             } catch (error) {
                 updateStatus("READY");
             }
-        }, 500);
+        }, 700);
     }
 };
 
@@ -127,6 +181,7 @@ try {
 
 stopBtn.addEventListener("click", function () {
 conversationActive = false;
+aiBusy = false;
 
 clearTimeout(restartTimer);
 
@@ -134,11 +189,13 @@ if (recognition) {
     recognition.stop();
 }
 
-if (window.Native && Native.stopSpeaking) {
+if (window.Native &&
+    typeof Native.stopSpeaking === "function") {
     Native.stopSpeaking();
 }
 
 isSpeaking = false;
+
 face.classList.remove("speaking");
 
 updateStatus("CONVERSATION STOPPED");
@@ -162,13 +219,16 @@ if (recognition) {
 
 updateStatus("SPEAKING...");
 
-if (window.Native && typeof Native.speak === "function") {
+if (window.Native &&
+    typeof Native.speak === "function") {
+
     try {
         Native.speak(message);
     } catch (error) {
         isSpeaking = false;
         updateStatus("VOICE ERROR");
     }
+
 } else {
     isSpeaking = false;
     updateStatus("ANDROID VOICE UNAVAILABLE");
@@ -182,7 +242,7 @@ isSpeaking = false;
 
 face.classList.remove("speaking");
 
-if (conversationActive && recognition) {
+if (conversationActive && recognition && !aiBusy) {
     updateStatus("LISTENING...");
 
     try {
@@ -197,7 +257,7 @@ if (conversationActive && recognition) {
 };
 
 // ===================================
-// E.R.I.C. RESPONSE SYSTEM
+// LOCAL COMMANDS AND GEMMA AI
 // ===================================
 
 function handleSpeech(words) {
@@ -211,48 +271,67 @@ if (
     question.includes("hello") ||
     question.includes("hi eric")
 ) {
-    answer = "Hello. E.R.I.C. is online. How may I assist you?";
+    answer =
+        "Hello. E.R.I.C. is online. How may I assist you?";
 }
 
 else if (
     question.includes("your name") ||
     question.includes("who are you")
 ) {
-    answer = "I am E.R.I.C., your intelligent assistant.";
+    answer =
+        "I am E.R.I.C., your intelligent assistant.";
 }
 
 else if (question.includes("how are you")) {
-    answer = "I am operating normally and ready to assist you.";
+    answer =
+        "I am operating normally and ready to assist you.";
 }
 
 else if (question.includes("time")) {
-    answer = "The current time is " +
+    answer =
+        "The current time is " +
         new Date().toLocaleTimeString();
 }
 
 else if (question.includes("date")) {
-    answer = "Today is " +
+    answer =
+        "Today is " +
         new Date().toLocaleDateString();
 }
 
 else if (question.includes("thank you")) {
-    answer = "You're welcome. Always ready to help.";
+    answer =
+        "You're welcome. Always ready to help.";
 }
 
 else if (question.includes("goodbye")) {
-    answer = "Goodbye. E.R.I.C. standing by.";
+    answer =
+        "Goodbye. E.R.I.C. standing by.";
 }
 
+// Send other questions to Gemma.
 else {
-    answer = "I heard you say: " + words +
-        ". My advanced intelligence system is not connected yet.";
+    if (window.Native &&
+        typeof Native.ask === "function") {
+
+        aiBusy = true;
+
+        Native.ask(words);
+
+        return;
+
+    } else {
+        answer =
+            "My advanced intelligence system is unavailable.";
+    }
 }
 
 setTimeout(function () {
     speak(answer);
 }, 400);
 
-};
+}
 
 // ===================================
 // INITIAL SYSTEM STATE
